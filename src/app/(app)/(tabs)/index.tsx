@@ -48,6 +48,8 @@ export default function CatalogScreen() {
 
   // Filter and pagination state
   const [search, setSearch] = useState("");
+  // Search actually sent to the API; follows `search` 500 ms after the user stops typing
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<number | null>(
     null,
   );
@@ -62,6 +64,15 @@ export default function CatalogScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showOrderModal, setShowOrderModal] = useState(false);
+
+  // Debounce: one request per pause instead of one per keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedSearch(search);
+      setPage(1);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Load the user
   useEffect(() => {
@@ -97,7 +108,7 @@ export default function CatalogScreen() {
         const data = await apiGetFurnitureList({
           page: currentPage,
           page_size: currentSize,
-          search: search.trim() || undefined,
+          search: appliedSearch.trim() || undefined,
           category: selectedCategory || undefined,
           in_stock: onlyInStock ? true : undefined,
           ordering: ordering,
@@ -114,7 +125,7 @@ export default function CatalogScreen() {
         setRefreshing(false);
       }
     },
-    [search, selectedCategory, onlyInStock, ordering],
+    [appliedSearch, selectedCategory, onlyInStock, ordering],
   );
 
   // Refresh when the screen gains focus
@@ -145,16 +156,17 @@ export default function CatalogScreen() {
     fetchFurniture(1, true);
   };
 
+  // Enter and clear apply the search right away, skipping the debounce wait;
+  // the focus effect refetches when appliedSearch/page change
   const handleSearchSubmit = () => {
+    setAppliedSearch(search);
     setPage(1);
-    fetchFurniture(1);
   };
 
   const handleClearSearch = () => {
     setSearch("");
+    setAppliedSearch("");
     setPage(1);
-    // triggers an immediate fetch with an empty search
-    setTimeout(() => fetchFurniture(1), 50);
   };
 
   const handleToggleFavorite = async (furniture: Furniture) => {
@@ -456,6 +468,7 @@ export default function CatalogScreen() {
               actionLabel="Ver todo el catálogo"
               onAction={() => {
                 setSearch("");
+                setAppliedSearch("");
                 setSelectedCategory(null);
                 setOnlyInStock(false);
                 setPage(1);
