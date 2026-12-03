@@ -3,7 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -78,6 +78,8 @@ export default function AdminScreen() {
   const [loadingFurniture, setLoadingFurniture] = useState(false);
   const [refreshingFurniture, setRefreshingFurniture] = useState(false);
   const [furnitureSearch, setFurnitureSearch] = useState("");
+  // Search actually sent to the API; follows furnitureSearch 500 ms after the user stops typing
+  const [appliedFurnitureSearch, setAppliedFurnitureSearch] = useState("");
   const [furniturePage, setFurniturePage] = useState(1);
   const [furnitureTotalPages, setFurnitureTotalPages] = useState(1);
   const [furnitureTotalCount, setFurnitureTotalCount] = useState(0);
@@ -158,7 +160,7 @@ export default function AdminScreen() {
         const data = await apiGetFurnitureList({
           page: pageToLoad,
           page_size: storedSize,
-          search: furnitureSearch.trim() || undefined,
+          search: appliedFurnitureSearch.trim() || undefined,
         });
 
         setFurnitureList(data.results || []);
@@ -185,8 +187,14 @@ export default function AdminScreen() {
         setRefreshingFurniture(false);
       }
     },
-    [furniturePage, furnitureSearch],
+    [furniturePage, appliedFurnitureSearch],
   );
+
+  // Debounce: one request per pause instead of one per keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setAppliedFurnitureSearch(furnitureSearch), 500);
+    return () => clearTimeout(timer);
+  }, [furnitureSearch]);
 
   // ==========================================
   // DATA LOADING: CATEGORIES
@@ -657,14 +665,14 @@ export default function AdminScreen() {
                 placeholderTextColor={colors.textMuted}
                 value={furnitureSearch}
                 onChangeText={setFurnitureSearch}
-                onSubmitEditing={() => fetchFurniture(1)}
+                onSubmitEditing={() => setAppliedFurnitureSearch(furnitureSearch)}
                 returnKeyType="search"
               />
               {furnitureSearch ? (
                 <Pressable
                   onPress={() => {
                     setFurnitureSearch("");
-                    fetchFurniture(1);
+                    setAppliedFurnitureSearch("");
                   }}
                   hitSlop={8}
                   accessibilityRole="button"
